@@ -1,0 +1,12 @@
+{
+  "name": "MusicCardPlayer",
+  "description": "电脑端音乐分享卡片直接播放",
+  "version": "0.1.0",
+  "author": "greepar",
+  "type": "js",
+  "format": "esm",
+  "rendererEntry": "renderer.js",
+  "environments": [
+    "desktop"
+  ]
+}

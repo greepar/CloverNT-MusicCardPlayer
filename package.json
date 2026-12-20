@@ -1,0 +1,14 @@
+{
+  "name": "clovernt-music-card-player",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "package": "npm run build && python3 scripts/package.py"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
