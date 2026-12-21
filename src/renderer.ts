@@ -11,7 +11,9 @@ export default function init(){
  let active:HTMLElement|undefined,activeUrl='',disposed=false,lastAction=0;
  const playIcon='<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" style="display:block;transform:translateX(1px)"><path d="M4 2.5 13 8 4 13.5Z" fill="currentColor"/></svg>';
  const pauseIcon='<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" style="display:block"><path d="M5 3v10M11 3v10" stroke="currentColor" stroke-width="2"/></svg>';
- const positionButtons=()=>{for(const b of added){const c=b.parentElement?.querySelector('canvas');if(!c)continue;const scale=c.clientWidth/(c.width||268);b.style.left=`${c.offsetLeft+c.clientWidth-42*scale}px`;b.style.top=`${c.offsetTop+42*scale}px`;}};
+ const observed=new WeakSet<Element>();
+ const positionButtons=()=>{for(const b of added){const p=(b.offsetParent as HTMLElement|null)??b.parentElement;const c=b.parentElement?.querySelector('canvas');if(!p||!c)continue;if(ro&&!observed.has(c)){observed.add(c);ro.observe(c);}const pr=p.getBoundingClientRect();const cr=c.getBoundingClientRect();if(!cr.width||!cr.height)continue;const sx=p.offsetWidth?pr.width/p.offsetWidth:1;const sy=p.offsetHeight?pr.height/p.offsetHeight:1;const scale=cr.width/268;b.style.left=`${(cr.right-pr.left-42*scale)/sx-p.clientLeft}px`;b.style.top=`${(cr.top-pr.top+42*scale)/sy-p.clientTop}px`;}};
+ const ro=typeof ResizeObserver!=='undefined'?new ResizeObserver(positionButtons):undefined;
 
  const style=document.createElement('style');style.textContent=`
 .mc-play{position:absolute;box-sizing:border-box;padding:0;line-height:1;transform:translate(-50%,-50%);width:26px;height:26px;border:1px solid #ffffffaa;border-radius:50%;background:#0005;color:white;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:5;font-size:11px;opacity:0;transition:opacity .15s ease;backdrop-filter:blur(3px)}
@@ -63,7 +65,7 @@ export default function init(){
  audio.onplaying=()=>{clearBuffering();const s=document.querySelector('.mc-status');if(s)s.textContent='';};
  audio.addEventListener('pause',clearBuffering);audio.addEventListener('ended',clearBuffering);audio.addEventListener('emptied',clearBuffering);
 
- const click=(e:Event)=>{const b=(e.target as Element)?.closest?.('.mc-play');if(!b)return;e.preventDefault();e.stopImmediatePropagation();const el=b.parentElement;if(el)void play(el);};
+ const click=(e:Event)=>{if(e instanceof PointerEvent&&e.button!==0)return;const b=(e.target as Element)?.closest?.('.mc-play');if(!b)return;e.preventDefault();e.stopImmediatePropagation();const el=b.parentElement;if(el)void play(el);};
  function layout(){
   if(!player||!activeUrl)return;
   if(!active?.isConnected||music(active)?.url!==activeUrl){for(const b of added){const el=b.parentElement;if(el&&music(el)?.url===activeUrl){active=el;break;}}}
@@ -77,8 +79,8 @@ export default function init(){
   if(!visible)placeFloating();
  }
  const updateLayout=()=>{positionButtons();layout();};
- const scan=()=>{positionButtons();for(const b of added)if(!b.isConnected)added.delete(b);document.querySelectorAll<HTMLElement>('.ark-item-container').forEach(el=>{if(el.querySelector('.mc-play')||!music(el))return;const b=document.createElement('button');b.className='mc-play';b.innerHTML=music(el)?.url===activeUrl&&!audio.paused&&!audio.error?pauseIcon:playIcon;b.title='播放 / 暂停音乐';b.setAttribute('aria-label','播放 / 暂停音乐');b.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();void play(el);};b.onpointerdown=e=>{e.preventDefault();e.stopImmediatePropagation();void play(el);};if(!originalPositions.has(el)){originalPositions.set(el,el.style.position);if(getComputedStyle(el).position==='static')el.style.position='relative';}el.append(b);added.add(b);positionButtons();});layout();};
+ const scan=()=>{positionButtons();for(const b of added)if(!b.isConnected)added.delete(b);document.querySelectorAll<HTMLElement>('.ark-item-container').forEach(el=>{if(el.querySelector('.mc-play')||!music(el))return;const b=document.createElement('button');b.className='mc-play';b.innerHTML=music(el)?.url===activeUrl&&!audio.paused&&!audio.error?pauseIcon:playIcon;b.title='播放 / 暂停音乐';b.setAttribute('aria-label','播放 / 暂停音乐');b.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();void play(el);};b.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();e.stopImmediatePropagation();void play(el);};if(!originalPositions.has(el)){originalPositions.set(el,el.style.position);if(getComputedStyle(el).position==='static')el.style.position='relative';}el.append(b);added.add(b);if(ro&&!observed.has(el)){observed.add(el);ro.observe(el);}positionButtons();});layout();};
  const scanTimer=setInterval(()=>{if(!disposed)scan();},750);
- window.addEventListener('scroll',updateLayout,true);window.addEventListener('resize',updateLayout);window.addEventListener('pointermove',positionButtons,true);window.addEventListener('pointerdown',click,true);window.addEventListener('click',click,true);scan();
- return ()=>{disposed=true;clearBuffering();clearInterval(scanTimer);window.removeEventListener('scroll',updateLayout,true);window.removeEventListener('resize',updateLayout);window.removeEventListener('pointermove',positionButtons,true);window.removeEventListener('pointerdown',click,true);window.removeEventListener('click',click,true);audio.pause();audio.removeAttribute('src');audio.load();player?.remove();added.forEach(b=>b.remove());originalPositions.forEach((v,el)=>el.style.position=v);document.querySelectorAll('.mc-player').forEach(e=>e.remove());style.remove();};
+ window.addEventListener('scroll',updateLayout,true);window.addEventListener('resize',updateLayout);window.addEventListener('pointerdown',click,true);window.addEventListener('click',click,true);scan();
+ return ()=>{disposed=true;clearBuffering();clearInterval(scanTimer);ro?.disconnect();window.removeEventListener('scroll',updateLayout,true);window.removeEventListener('resize',updateLayout);window.removeEventListener('pointerdown',click,true);window.removeEventListener('click',click,true);audio.pause();audio.removeAttribute('src');audio.load();player?.remove();added.forEach(b=>b.remove());originalPositions.forEach((v,el)=>el.style.position=v);document.querySelectorAll('.mc-player').forEach(e=>e.remove());style.remove();};
 }
